@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ExamGuard — Admin Integrity Dashboard</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
+    header { background: #0f172a; color: white; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; margin-left: 12px; }
+    .live { background: #064e3b; color: #6ee7b7; }
+    .offline { background: #7f1d1d; color: #fca5a5; }
+    button { background: #4f46e5; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #4338ca; }
+    .container { max-width: 1100px; margin: 24px auto; padding: 0 20px; display: grid; grid-template-columns: 1fr 1.4fr; gap: 20px; }
+    .card { background: white; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; }
+    .session-item { padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+    .session-item:hover, .session-item.active { border-color: #4f46e5; background: #eef2ff; }
+    .score { padding: 4px 10px; border-radius: 999px; font-weight: bold; font-size: 13px; }
+    .green { background: #d1fae5; color: #065f46; }
+    .amber { background: #fef3c7; color: #92400e; }
+    .red { background: #fee2e2; color: #991b1b; }
+    .event-box { padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .penalty { background: #fee2e2; color: #b91c1c; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+    img.snap { width: 140px; height: 95px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>ExamGuard Integrity Console</strong>
+      <span id="statusBadge" class="badge offline">● Connecting...</span>
+      <span id="creditsText" style="font-size: 13px; color: #94a3b8; margin-left: 12px;"></span>
+    </div>
+    <button onclick="loadSessions()">Refresh Feed</button>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h3 style="margin-top:0;">Candidate Sessions</h3>
+      <div id="sessionList">Connecting to Render cloud API (may take ~30s on cold start)...</div>
+    </div>
+    <div class="card" id="detailPane">
+      <p style="color:#64748b;">Click a candidate on the left to inspect their Trust Score and webcam snapshots.</p>
+    </div>
+  </div>
+
+  <script>
+    const HOST = "examguard-api-f573.onrender.com";
+    const API_URL = "https://" + HOST + "/v1/admin/sessions";
+    let allSessions = [];
+
+    async function loadSessions() {
+      const badge = document.getElementById("statusBadge");
+      const listEl = document.getElementById("sessionList");
+      badge.className = "badge offline";
+      badge.innerText = "● Connecting...";
+
+      try {
+        const res = await fetch(API_URL, {
+          headers: { "x-api-key": "pk_live_demo_12345" }
+        });
+        if (!res.ok) throw new Error("API returned " + res.status);
+        const data = await res.json();
+        badge.className = "badge live";
+        badge.innerText = "● Live Cloud API Connected";
+        document.getElementById("creditsText").innerText = `${data.tenant} | Credits: ${data.credits}`;
+        allSessions = data.sessions || [];
+
+        if (allSessions.length === 0) {
+          listEl.innerHTML = "<p style='color:#64748b;font-size:14px;'>Connected! No exams yet. Double-click <b>test-exam.html</b> and click <b>Start Exam</b> first.</p>";
+          return;
+        }
+
+        listEl.innerHTML = allSessions.map((s, idx) => {
+          const cls = s.trustScore >= 85 ? "green" : s.trustScore >= 60 ? "amber" : "red";
+          return `
+            <div class="session-item" onclick="showDetails(${idx})">
+              <div>
+                <strong>${s.candidateName}</strong><br/>
+                <small style="color:#64748b;">${s.examId} • ${s.events.length} flags</small>
+              </div>
+              <span class="score ${cls}">${s.trustScore}%</span>
+            </div>
+          `;
+        }).join("");
+
+        showDetails(allSessions.length - 1);
+      } catch (e) {
+        badge.className = "badge offline";
+        badge.innerText = "● Server Waking / Offline";
+        listEl.innerHTML = "<p style='color:#b91c1c;font-size:14px;'>Could not reach Render API yet (free tier takes ~30s to wake up). Click <b>Refresh Feed</b> in a few seconds.</p>";
+      }
+    }
+
+    function showDetails(index) {
+      const s = allSessions[index];
+      if (!s) return;
+      const pane = document.getElementById("detailPane");
+      const eventsHtml = s.events.length === 0
+        ? "<p style='color:#059669;'>No cheating flags detected.</p>"
+        : s.events.map(ev => `
+            <div class="event-box">
+              <div>
+                <span class="penalty">-${ev.penalty} pts</span>
+                <strong>${ev.eventType}</strong>
+                <div style="font-size:12px;color:#64748b;margin-top:4px;">${new Date(ev.timestamp).toLocaleTimeString()}</div>
+              </div>
+              ${ev.snapshot ? `<img class="snap" src="${ev.snapshot}" alt="Evidence"/>` : ""}
+            </div>
+          `).join("");
+
+      pane.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:12px;margin-bottom:16px;">
+          <div>
+            <h2 style="margin:0;">${s.candidateName}</h2>
+            <small style="color:#64748b;">${s.candidateEmail} • ${s.sessionId}</small>
+          </div>
+          <div style="text-align:right;">
+            <small style="color:#64748b;">TRUST SCORE</small>
+            <div style="font-size:28px;font-weight:800;color:#4f46e5;">${s.trustScore}/100</div>
+          </div>
+        </div>
+        <h4>Violation Timeline (${s.events.length})</h4>
+        ${eventsHtml}
+      `;
+    }
+
+    loadSessions();
+  </script>
+</body>
+</html>

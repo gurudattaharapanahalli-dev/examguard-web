@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family: sans-serif; padding: 40px;">
+  <h2>Sample Online Exam</h2>
+  <p>Click Start, then switch to another browser tab to trigger a violation!</p>
+  <button id="start" style="padding: 10px 20px; font-size: 16px;">Start Exam</button>
+  <button id="finish" style="padding: 10px 20px; font-size: 16px;">Submit Exam</button>
+  <p id="status"></p>
+
+  <script src="examguard-sdk.js"></script>
+  <script>
+    document.getElementById("start").onclick = async () => {
+      const id = await ExamGuard.init({
+        apiKey: "pk_live_demo_12345",
+        examId: "DEMO-TEST-01",
+        candidateName: "Test Student",
+        candidateEmail: "student@test.com"
+      });
+      document.getElementById("status").innerText = "Proctoring Active! Session: " + id;
+    };
+
+    document.getElementById("finish").onclick = async () => {
+      await ExamGuard.complete();
+      document.getElementById("status").innerText = "Exam Submitted!";
+    };
+  </script>
+</body>
+</html>
