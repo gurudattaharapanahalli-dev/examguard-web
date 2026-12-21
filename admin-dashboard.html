@@ -31,23 +31,24 @@
 </head>
 <body>
 
-  <!-- Admin Login Screen -->
+    <!-- Admin Login Screen -->
   <div id="loginView" class="login-wrap">
     <div class="login-card">
       <h2 style="margin-top:0; color:#0f172a;">ExamGuard Admin Sign In</h2>
       <p style="font-size:13px; color:#64748b; margin-bottom:20px;">Enter your administrator credentials to view candidate integrity reports.</p>
-      <form onsubmit="handleLogin(event)">
+      <form id="loginForm" autocomplete="off" onsubmit="handleLogin(event)">
         <label style="font-size:13px; font-weight:600;">Admin Email</label>
-        <input type="email" id="emailInput" placeholder="admin@examguard.com" required />
+        <input type="email" id="emailInput" autocomplete="off" placeholder="admin@examguard.com" required />
 
         <label style="font-size:13px; font-weight:600;">Password</label>
-        <input type="password" id="passInput" placeholder="••••••••" required />
+        <input type="password" id="passInput" autocomplete="new-password" placeholder="••••••••" required />
 
         <button type="submit" id="loginBtn" style="width:100%; padding:11px;">Sign In to Console</button>
         <p id="loginError" style="color:#dc2626; font-size:13px; margin-top:12px; display:none;"></p>
       </form>
     </div>
   </div>
+
 
   <!-- Protected Dashboard Screen -->
   <div id="dashboardView" style="display:none;">
@@ -121,17 +122,21 @@
       }
     }
 
-    async function handleLogout() {
-      const token = sessionStorage.getItem("eg_admin_token");
-      if (token) {
-        await fetch(`${API_BASE}/admin/logout`, {
-          method: "POST",
-          headers: { "Authorization": "Bearer " + token }
-        }).catch(() => {});
-      }
-      sessionStorage.removeItem("eg_admin_token");
-      checkAuth();
-    }
+   async function handleLogout() {
+  const token = sessionStorage.getItem("eg_admin_token");
+  if (token) {
+    await fetch(`${API_BASE}/admin/logout`, {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + token }
+    }).catch(() => {});
+  }
+  sessionStorage.removeItem("eg_admin_token");
+  document.getElementById("emailInput").value = "";
+  document.getElementById("passInput").value = "";
+  document.getElementById("loginError").style.display = "none";
+  checkAuth();
+}
+
 
     async function loadSessions() {
       const token = sessionStorage.getItem("eg_admin_token");
