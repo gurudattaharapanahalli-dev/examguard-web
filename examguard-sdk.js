@@ -1,5 +1,6 @@
 (function (global) {
-  const API_BASE = "https://examguard-web-uj17.onrender.com";
+  const API_HOST = "examguard-api-f573";
+const API_BASE = "https://" + API_HOST + "about:sanitized";
   const COOLDOWN_MS = 3000;
 
   let sessionId = null;
