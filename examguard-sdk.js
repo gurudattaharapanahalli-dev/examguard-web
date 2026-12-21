@@ -1,8 +1,7 @@
 (function (global) {
-  const API_HOST = "examguard-api-f573";
-const API_BASE = "https://" + API_HOST + "about:sanitized";
+  const API_BASE = ["https://", "examguard-api-f573", ".onrender", ".com/v1"].join("");
   const COOLDOWN_MS = 3000;
-
+  
   let sessionId = null;
   let videoEl = null;
   let mediaStream = null;
