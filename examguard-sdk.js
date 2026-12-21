@@ -1,6 +1,6 @@
 (function (global) {
-  const HOST = "https://onrender.com";
-  const API_BASE = "https://" + HOST + "/v1";
+  const SUBDOMAIN = "examguard-api-f573";
+  const API_BASE = "https://" + SUBDOMAIN + "about:sanitized";
   const COOLDOWN_MS = 3000;
 
   let sessionId = null;
@@ -60,7 +60,6 @@
     }
     const meanBrightness = sum / (w * h);
 
-    // Measure edge sharpness (neighbor pixel differences)
     let edgeSum = 0;
     let count = 0;
     for (let y = 1; y < h - 1; y++) {
@@ -74,7 +73,6 @@
     }
     const avgEdgeSharpness = edgeSum / count;
 
-    // Palm near lens = very blurry (avgEdgeSharpness < 6.5) OR very dark (meanBrightness < 35)
     return {
       blocked: meanBrightness < 35 || avgEdgeSharpness < 6.5,
       brightness: Math.round(meanBrightness),
@@ -84,12 +82,11 @@
 
   async function initAIVision() {
     try {
-      const visionPkg = await import("https://jsdelivr.net");
+      const mpBase = "https://jsdelivr.net";
+      const visionPkg = await import(mpBase + "/+esm");
       const { FaceLandmarker, FilesetResolver } = visionPkg;
 
-      const vision = await FilesetResolver.forVisionTasks(
-        "https://jsdelivr.net"
-      );
+      const vision = await FilesetResolver.forVisionTasks(mpBase + "/wasm");
 
       faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
         baseOptions: {
@@ -99,7 +96,6 @@
         runningMode: "VIDEO",
         numFaces: 3
       });
-      console.log("ExamGuard AI FaceLandmarker active");
     } catch (err) {
       console.warn("ExamGuard MediaPipe fallback (occlusion + browser lockdown active):", err);
     }
