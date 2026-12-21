@@ -3,199 +3,246 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Online Examination Portal — Proctored Assessment</title>
-  <script src="https://tailwindcss.com"></script>
+  <title>ExamGuard — Proctored Assessment Portal</title>
   <style>
+    * { box-sizing: border-box; }
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background-color: #f1f5f9;
       color: #0f172a;
-      user-select: none;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
     }
-    .exam-header {
+    .header {
       background-color: #0f172a;
+      color: #ffffff;
+      padding: 14px 24px;
       border-bottom: 3px solid #2563eb;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
     }
-    .q-btn {
-      width: 38px;
-      height: 38px;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      border: 1px solid #cbd5e1;
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo-box {
+      width: 38px; height: 38px; border-radius: 6px;
+      background: #2563eb; color: #fff; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; font-size: 14px;
+    }
+    .header-right { display: flex; align-items: center; gap: 16px; }
+    .pill {
+      background: #1e293b; border: 1px solid #334155;
+      padding: 6px 12px; border-radius: 6px; font-size: 12px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+    .dot.live { background: #10b981; }
+    .timer-box {
+      background: #1e293b; border: 1px solid #334155;
+      padding: 6px 14px; border-radius: 6px; text-align: right;
+    }
+    .timer-label { font-size: 10px; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.05em; }
+    .timer-val { font-family: monospace; font-size: 16px; font-weight: 700; color: #ffffff; }
+
+    .container {
+      max-width: 780px;
+      width: 100%;
+      margin: 36px auto;
+      padding: 0 16px;
+      flex: 1;
+    }
+    .card {
       background: #ffffff;
-      color: #334155;
-      transition: all 0.15s;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+      overflow: hidden;
     }
-    .q-btn.active {
-      border-color: #2563eb;
-      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+    .card-header {
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
-    .q-btn.answered {
-      background-color: #16a34a;
-      border-color: #15803d;
-      color: #ffffff;
+    .card-body { padding: 24px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 16px;
+      border-radius: 6px;
+      margin-bottom: 20px;
     }
-    .q-btn.visited-unanswered {
-      background-color: #dc2626;
-      border-color: #b91c1c;
-      color: #ffffff;
+    label.field-label {
+      display: block; font-size: 11px; font-weight: 700;
+      text-transform: uppercase; color: #475569; margin-bottom: 6px;
     }
+    input[type="text"], input[type="email"] {
+      width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1;
+      border-radius: 6px; font-size: 14px; color: #0f172a;
+    }
+    input:focus { outline: none; border-color: #2563eb; }
+    ol.rules {
+      margin: 10px 0 20px; padding-left: 20px;
+      font-size: 14px; color: #475569; line-height: 1.7;
+    }
+    .consent-box {
+      display: flex; align-items: flex-start; gap: 10px;
+      background: #eff6ff; border: 1px solid #bfdbfe;
+      padding: 12px 14px; border-radius: 6px; font-size: 13px; color: #1e3a8a;
+      cursor: pointer; margin-bottom: 20px;
+    }
+    .card-footer {
+      border-top: 1px solid #e2e8f0;
+      padding-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn {
+      background: #2563eb; color: #ffffff; border: none;
+      padding: 10px 20px; border-radius: 6px; font-size: 14px;
+      font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block;
+    }
+    .btn:hover { background: #1d4ed8; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-danger { background: #dc2626; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-secondary { background: #0f172a; }
+    .btn-secondary:hover { background: #1e293b; }
+    .link-muted { font-size: 13px; font-weight: 600; color: #64748b; text-decoration: none; }
+    .link-muted:hover { color: #0f172a; }
+
+    /* Active Session Layout */
+    .monitor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 640px) { .monitor-grid { grid-template-columns: 1fr; } }
+    .video-frame {
+      width: 100%; aspect-ratio: 4 / 3; background: #0f172a;
+      border-radius: 8px; border: 1px solid #cbd5e1; overflow: hidden;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .check-list { list-style: none; padding: 0; margin: 14px 0 20px; font-size: 13px; }
+    .check-list li {
+      padding: 8px 0; border-bottom: 1px solid #f1f5f9;
+      display: flex; justify-content: space-between;
+    }
+    .badge-ok { color: #059669; font-weight: 600; }
+    .hidden { display: none !important; }
+    .receipt-box {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 16px; margin: 20px auto; max-width: 420px; text-align: left; font-size: 14px;
+    }
+    .receipt-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #e2e8f0; }
+    .receipt-row:last-child { border-bottom: none; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 
-  <!-- Classic Institutional Top Header -->
-  <header class="exam-header text-white px-6 py-3 flex items-center justify-between shadow-sm">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded bg-blue-600 flex items-center justify-center font-bold text-white tracking-wider text-sm">
-        EG
-      </div>
+  <!-- Header -->
+  <header class="header">
+    <div class="brand">
+      <div class="logo-box">EG</div>
       <div>
-        <h1 class="text-base font-bold tracking-tight leading-tight">National Aptitude & Technical Assessment — 2026</h1>
-        <p class="text-xs text-slate-300">Paper Code: <span class="font-mono text-blue-300">JEE-MOCK-04</span> • Automated AI Proctoring Enabled</p>
+        <div style="font-weight:700; font-size:15px;">National Aptitude & Technical Assessment — 2026</div>
+        <div style="font-size:12px; color:#cbd5e1;">Paper Code: <span style="font-family:monospace; color:#93c5fd;">JEE-MOCK-04</span> • Automated AI Proctoring</div>
       </div>
     </div>
 
-    <div class="flex items-center gap-5">
-      <div id="proctorBadge" class="hidden sm:flex items-center gap-2 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded text-xs">
-        <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-        <span id="statusText" class="text-slate-200 font-medium">System Check Pending</span>
+    <div class="header-right">
+      <div class="pill">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">Verification Pending</span>
       </div>
-      <div class="bg-slate-800 border border-slate-700 px-4 py-1.5 rounded text-right">
-        <div class="text-[10px] uppercase tracking-wider text-slate-400 leading-none">Time Remaining</div>
-        <div id="timerDisplay" class="font-mono text-base font-bold text-white mt-0.5">30:00</div>
+      <div class="timer-box">
+        <div class="timer-label">Time Remaining</div>
+        <div id="timerDisplay" class="timer-val">30:00</div>
       </div>
     </div>
   </header>
 
-  <!-- STEP 1: Pre-Exam Instructions & Candidate Verification -->
-  <div id="instructionScreen" class="flex-1 max-w-4xl w-full mx-auto my-8 px-4">
-    <div class="bg-white border border-slate-300 rounded-lg shadow-sm overflow-hidden">
-      <div class="bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+  <main class="container">
+
+    <!-- STEP 1: Candidate Verification & Guidelines -->
+    <div id="instructionScreen" class="card">
+      <div class="card-header">
         <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-blue-700">Candidate Verification & Instructions</span>
-          <h2 class="text-xl font-bold text-slate-900 mt-0.5">Please Read Instructions Carefully Before Starting</h2>
+          <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#1d4ed8;">Candidate Verification</div>
+          <div style="font-size:18px; font-weight:700; margin-top:2px;">General Examination & Proctoring Guidelines</div>
         </div>
-        <span class="text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded">Duration: 30 Mins</span>
+        <span style="font-size:12px; font-weight:600; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:4px 10px; border-radius:4px;">
+          Duration: 30 Mins
+        </span>
       </div>
 
-      <div class="p-6 space-y-6">
-        <!-- Candidate Details Form -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded border border-slate-200">
+      <div class="card-body">
+        <div class="form-grid">
           <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Candidate Full Name</label>
-            <input type="text" id="candName" value="Aarav Sharma"
-              class="w-full bg-white border border-slate-300 rounded px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-600" />
+            <label class="field-label">Candidate Full Name</label>
+            <input type="text" id="candName" value="Aarav Sharma" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Registered Email / Roll ID</label>
-            <input type="email" id="candEmail" value="aarav.sharma@example.com"
-              class="w-full bg-white border border-slate-300 rounded px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-600" />
+            <label class="field-label">Registered Email / Roll ID</label>
+            <input type="email" id="candEmail" value="aarav.sharma@example.com" />
           </div>
         </div>
 
-        <!-- Standard Exam Rules -->
-        <div class="text-sm text-slate-700 space-y-2.5 leading-relaxed">
-          <h3 class="font-bold text-slate-900 text-sm uppercase tracking-wide">General Examination & Proctoring Guidelines:</h3>
-          <ol class="list-decimal list-inside space-y-1.5 text-slate-600">
-            <li>Ensure your face is clearly visible and well-lit throughout the examination duration.</li>
-            <li>Do not switch browser tabs, minimize the exam window, or open external applications.</li>
-            <li>Mobile phones, smartwatches, secondary monitors, and reference books are strictly prohibited.</li>
-            <li>Background talking or presence of any second person in the camera frame will automatically flag the session.</li>
-            <li>Copy, paste, right-click, and developer shortcuts are disabled for the duration of the test.</li>
-          </ol>
-        </div>
+        <div style="font-size:13px; font-weight:700; text-transform:uppercase; color:#0f172a;">Proctoring Rules:</div>
+        <ol class="rules">
+          <li>Ensure your face is clearly visible and well-lit throughout the examination duration.</li>
+          <li>Do not switch browser tabs, minimize the exam window, or open external applications.</li>
+          <li>Mobile phones, smartwatches, secondary monitors, and reference books are strictly prohibited.</li>
+          <li>Background talking or presence of any second person in the camera frame will automatically flag the session.</li>
+          <li>Copy, paste, right-click, and developer shortcuts are disabled for the duration of the test.</li>
+        </ol>
 
-        <!-- Consent Checkbox -->
-        <label class="flex items-start gap-3 p-3.5 rounded bg-blue-50/70 border border-blue-200 cursor-pointer">
-          <input type="checkbox" id="consentCheck" checked class="mt-1 w-4 h-4 accent-blue-600" />
-          <span class="text-xs text-slate-700 leading-relaxed">
-            I confirm my identity and consent to webcam, microphone, and browser activity monitoring for the integrity of this examination.
-          </span>
+        <label class="consent-box">
+          <input type="checkbox" id="consentCheck" checked style="margin-top:2px;" />
+          <span>I confirm my identity and consent to webcam, microphone, and browser activity monitoring for the integrity of this examination.</span>
         </label>
 
-        <div class="pt-2 flex items-center justify-between border-t border-slate-200">
-          <a href="./index.html" class="text-xs font-semibold text-slate-500 hover:text-slate-800">← Back to Portal Home</a>
-          <button id="startBtn"
-            class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-6 py-2.5 rounded shadow-sm transition">
-            Verify Camera & Begin Test →
-          </button>
+        <div class="card-footer">
+          <a href="./index.html" class="link-muted">← Back to Portal Home</a>
+          <button id="startBtn" class="btn">Verify Camera & Begin Test →</button>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- STEP 2: Classic Split-Pane Examination Workspace -->
-  <div id="examWorkspace" class="hidden flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
-    
-    <!-- Left 8 Columns: Question Display & Controls -->
-    <div class="lg:col-span-8 bg-white border border-slate-300 rounded-lg shadow-sm flex flex-col justify-between">
-      <div>
-        <!-- Question Sub-Header -->
-        <div class="bg-slate-50 border-b border-slate-200 px-6 py-3 flex items-center justify-between">
-          <span class="font-bold text-sm text-slate-800" id="questionHeader">Question 1 of 5</span>
-          <div class="flex items-center gap-3 text-xs">
-            <span class="text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">+4.0 Marks</span>
-            <span class="text-rose-700 font-semibold bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">-1.0 Negative</span>
+    <!-- STEP 2: Active Proctoring Session Screen (Clean, No Questions) -->
+    <div id="activeScreen" class="card hidden">
+      <div class="card-header">
+        <div>
+          <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#059669;">● Live Proctoring Active</div>
+          <div style="font-size:17px; font-weight:700; margin-top:2px;">Candidate Integrity Session in Progress</div>
+        </div>
+        <span style="font-size:12px; font-family:monospace; background:#f1f5f9; border:1px solid #cbd5e1; padding:4px 10px; border-radius:4px;" id="sessionBadge"></span>
+      </div>
+
+      <div class="card-body">
+        <div class="monitor-grid">
+          <div class="video-frame">
+            <video id="liveWebcam" autoplay muted playsinline></video>
           </div>
-        </div>
 
-        <!-- Question Prompt & Options -->
-        <div class="p-6">
-          <p id="questionPrompt" class="text-base font-medium text-slate-900 leading-relaxed mb-6"></p>
-          <div id="optionsContainer" class="space-y-3"></div>
-        </div>
-      </div>
-
-      <!-- Bottom Navigation Bar -->
-      <div class="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <button onclick="prevQuestion()" id="prevBtn"
-            class="px-4 py-2 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold">
-            ← Previous
-          </button>
-          <button onclick="clearResponse()"
-            class="px-4 py-2 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold">
-            Clear Response
-          </button>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <button onclick="saveAndNext()"
-            class="px-5 py-2 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm">
-            Save & Next →
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Right 4 Columns: Live Proctor Feed + Question Palette -->
-    <div class="lg:col-span-4 space-y-5">
-      
-      <!-- Live Webcam Proctor Box -->
-      <div class="bg-white border border-slate-300 rounded-lg shadow-sm p-4">
-        <div class="flex items-center justify-between mb-2.5">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Live Proctor Monitor</span>
-          <span class="text-[11px] font-bold text-rose-600 flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-rose-600 animate-ping"></span> REC
-          </span>
-        </div>
-        <div class="aspect-video bg-slate-900 rounded border border-slate-300 overflow-hidden">
-          <video id="liveWebcam" autoplay muted playsinline class="w-full h-full object-cover"></video>
-        </div>
-        <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-500">
-          <span>Session: <strong id="sessionBadge" class="font-mono text-slate-700"></strong></span>
-          <span class="text-emerald-700 font-semibold">AI Vision & Audio Active</span>
-        </div>
-      </div>
-
-      <!-- Classic Question Palette -->
-      <div class="bg-white border border-slate-300 rounded-lg shadow-sm p-4">
-        <div class="text-xs font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200 pb-2.5 mb-3">
-          Question Palette
-        </div>
-
-        <!-- Legend -->
-        <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-600 mb-4">
-          <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded bg-green-600 inline-block"></span> Answered</div>
+          <div>
+            <div style="font-size:14px; font-weight:700; color:#0f172a;">Active Security Monitors</div>
+            <p style="font-size:13px; color:#64748b; margin:4px 0 0;">
+              Your session is being monitored automatically. Keep this window focused until you complete your test.
+            </p>
+            <ul class="check-list">
+              <li><span>Face & Gaze Landmarker</span><span class="badge-ok">Active</span></li>
+              <li><span>Mobile Phone Object AI</span><span class="badge-ok">Active</span></li>
+              <li><span>Audio Whisper Monitor</span><span class="badge-ok">Active</span></li>
