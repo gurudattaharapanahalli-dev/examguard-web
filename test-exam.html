@@ -240,3 +240,116 @@
               <li><span>Audio Whisper Monitor</span><span class="badge-ok">Active</span></li>
               <li><span>Browser Tab & Clipboard Lock</span><span class="badge-ok">Enforced</span></li>
             </ul>
+            <button type="button" id="submitExamBtn" class="btn btn-danger">Submit & End Session</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 3: Submission Confirmation -->
+    <div id="receiptScreen" class="card hidden">
+      <div class="card-body" style="text-align:center; padding:36px 24px;">
+        <div style="width:48px; height:48px; border-radius:50%; background:#dcfce7; color:#15803d; font-size:22px; font-weight:700; display:flex; align-items:center; justify-content:center; margin:0 auto 14px;">✓</div>
+        <h2 style="margin:0; font-size:22px;">Assessment Session Completed</h2>
+        <p style="color:#64748b; font-size:14px; margin-top:6px;">Your automated proctoring audit log has been securely recorded.</p>
+
+        <div class="receipt-box">
+          <div class="receipt-row"><span style="color:#64748b;">Candidate Name</span><strong id="rcptName"></strong></div>
+          <div class="receipt-row"><span style="color:#64748b;">Session Reference</span><strong id="rcptSession" style="font-family:monospace;"></strong></div>
+          <div class="receipt-row"><span style="color:#64748b;">Credibility Score</span><strong id="rcptScore" style="color:#2563eb;"></strong></div>
+        </div>
+
+        <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+          <a href="./index.html" class="btn btn-secondary">Return to Home</a>
+          <a href="./admin-dashboard.html" class="btn">Inspect in Admin Console →</a>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="./examguard-sdk.js"></script>
+  <script>
+    let activeSessionId = "";
+    let timerHandle = null;
+
+    function startTimer(durationSec) {
+      let remaining = durationSec;
+      timerHandle = setInterval(() => {
+        remaining--;
+        const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
+        const secs = String(remaining % 60).padStart(2, "0");
+        document.getElementById("timerDisplay").textContent = `${mins}:${secs}`;
+        if (remaining <= 0) {
+          clearInterval(timerHandle);
+          submitAssessment();
+        }
+      }, 1000);
+    }
+
+    document.getElementById("startBtn").onclick = async () => {
+      if (!document.getElementById("consentCheck").checked) {
+        alert("Please check the proctoring consent box to proceed.");
+        return;
+      }
+
+      const btn = document.getElementById("startBtn");
+      btn.disabled = true;
+      btn.textContent = "Connecting to Proctor Server...";
+      document.getElementById("statusText").textContent = "Initializing AI...";
+
+      try {
+        const candidateName = document.getElementById("candName").value.trim() || "Candidate";
+        const candidateEmail = document.getElementById("candEmail").value.trim() || "candidate@example.com";
+
+        activeSessionId = await ExamGuard.init({
+          apiKey: "pk_live_demo_12345",
+          examId: "JEE-MOCK-04",
+          candidateName,
+          candidateEmail
+        });
+
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        document.getElementById("liveWebcam").srcObject = stream;
+
+        document.getElementById("sessionBadge").textContent = activeSessionId;
+        document.getElementById("statusDot").className = "dot live";
+        document.getElementById("statusText").textContent = "AI Proctoring Active";
+
+        document.getElementById("instructionScreen").classList.add("hidden");
+        document.getElementById("activeScreen").classList.remove("hidden");
+
+        startTimer(30 * 60);
+      } catch (err) {
+        alert("Unable to start session: " + err.message);
+        btn.disabled = false;
+        btn.textContent = "Verify Camera & Begin Test →";
+      }
+    };
+
+    async function submitAssessment() {
+      const btn = document.getElementById("submitExamBtn");
+      btn.disabled = true;
+      btn.textContent = "Ending Session...";
+      clearInterval(timerHandle);
+
+      const vid = document.getElementById("liveWebcam");
+      if (vid.srcObject) {
+        vid.srcObject.getTracks().forEach((t) => t.stop());
+      }
+
+      const result = await ExamGuard.complete();
+
+      document.getElementById("rcptName").textContent = document.getElementById("candName").value || "Candidate";
+      document.getElementById("rcptSession").textContent = activeSessionId;
+      document.getElementById("rcptScore").textContent = `${result?.finalTrustScore ?? "--"} / 100`;
+
+      document.getElementById("activeScreen").classList.add("hidden");
+      document.getElementById("receiptScreen").classList.remove("hidden");
+      document.getElementById("statusText").textContent = "Session Completed";
+    }
+
+    document.getElementById("submitExamBtn").onclick = submitAssessment;
+  </script>
+</body>
+</html>
