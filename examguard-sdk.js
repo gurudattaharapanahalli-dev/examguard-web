@@ -1,7 +1,7 @@
 (function (global) {
   const HOST = "examguard-api-f573.onrender.com";
   const API_BASE = "https://" + HOST + "/v1";
-  const COOLDOWN_MS = 3000; // 3-second cooldown per event group
+  const COOLDOWN_MS = 3000;
 
   let sessionId = null;
   let videoEl = null;
@@ -40,6 +40,32 @@
     }).catch(() => {});
   }
 
+  // Detects if palm, tape, or cloth is covering the camera lens
+  function isCameraBlocked(video) {
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 48;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(video, 0, 0, 64, 48);
+    const data = ctx.getImageData(0, 0, 64, 48).data;
+
+    let sum = 0;
+    let sumSq = 0;
+    const pixelCount = data.length / 4;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const brightness = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      sum += brightness;
+      sumSq += brightness * brightness;
+    }
+
+    const mean = sum / pixelCount;
+    const variance = sumSq / pixelCount - mean * mean;
+
+    // Trigger if frame is very dark (mean < 28) OR completely uniform/blurred by a palm (variance < 80)
+    return { blocked: mean < 28 || variance < 80, mean: Math.round(mean), variance: Math.round(variance) };
+  }
+
   async function initAIVision() {
     try {
       const visionPkg = await import("https://jsdelivr.net");
@@ -57,44 +83,50 @@
         runningMode: "VIDEO",
         numFaces: 3
       });
-
-      runAIDetectionLoop();
     } catch (err) {
-      console.warn("ExamGuard AI Vision fallback (browser lockdown still active):", err);
+      console.warn("ExamGuard MediaPipe fallback (occlusion + browser lockdown active):", err);
     }
+
+    runAIDetectionLoop();
   }
 
   function runAIDetectionLoop() {
-    if (!isExamActive || !faceLandmarker || !videoEl) return;
+    if (!isExamActive || !videoEl) return;
 
     if (videoEl.readyState >= 2) {
-      const results = faceLandmarker.detectForVideo(videoEl, performance.now());
-      const faces = results.faceLandmarks || [];
+      // 1. Check for palm / lens obstruction first (works even offline)
+      const camCheck = isCameraBlocked(videoEl);
+      if (camCheck.blocked) {
+        postEvent("NO_FACE_DETECTED", { reason: "CAMERA_COVERED", brightness: camCheck.mean }, true, "AI_FACE_CHECK");
+      } else if (faceLandmarker) {
+        // 2. Run MediaPipe Face & Gaze detection
+        const results = faceLandmarker.detectForVideo(videoEl, performance.now());
+        const faces = results.faceLandmarks || [];
 
-      if (faces.length === 0) {
-        postEvent("NO_FACE_DETECTED", {}, true, "AI_FACE_CHECK");
-      } else if (faces.length > 1) {
-        postEvent("MULTIPLE_FACES", { count: faces.length }, true, "AI_FACE_CHECK");
-      } else {
-        const lm = faces[0];
-        const noseX = lm[1].x;
-        const leftEyeX = lm[33].x;
-        const rightEyeX = lm[263].x;
-        const eyeMidX = (leftEyeX + rightEyeX) / 2;
-        const eyeSpan = Math.abs(rightEyeX - leftEyeX) || 0.01;
-        const yawOffset = Math.abs(noseX - eyeMidX) / eyeSpan;
+        if (faces.length === 0) {
+          postEvent("NO_FACE_DETECTED", {}, true, "AI_FACE_CHECK");
+        } else if (faces.length > 1) {
+          postEvent("MULTIPLE_FACES", { count: faces.length }, true, "AI_FACE_CHECK");
+        } else {
+          const lm = faces[0];
+          const noseX = lm[1].x;
+          const leftEyeX = lm[33].x;
+          const rightEyeX = lm[263].x;
+          const eyeMidX = (leftEyeX + rightEyeX) / 2;
+          const eyeSpan = Math.abs(rightEyeX - leftEyeX) || 0.01;
+          const yawOffset = Math.abs(noseX - eyeMidX) / eyeSpan;
 
-        if (yawOffset > 0.38) {
-          postEvent("LOOKING_AWAY_FROM_SCREEN", { yawOffset: Number(yawOffset.toFixed(2)) }, true, "AI_FACE_CHECK");
+          if (yawOffset > 0.38) {
+            postEvent("LOOKING_AWAY_FROM_SCREEN", { yawOffset: Number(yawOffset.toFixed(2)) }, true, "AI_FACE_CHECK");
+          }
         }
       }
     }
 
-    setTimeout(() => requestAnimationFrame(runAIDetectionLoop), 1000); // Check 1 FPS to keep CPU usage ultra-low
+    setTimeout(() => requestAnimationFrame(runAIDetectionLoop), 1000);
   }
 
   function attachSecurityListeners() {
-    // Both share the "FOCUS_LOSS" cooldown key so a single switch only deducts once
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) postEvent("TAB_SWITCH", {}, true, "FOCUS_LOSS");
     });
