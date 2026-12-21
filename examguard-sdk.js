@@ -1,6 +1,5 @@
 (function (global) {
-  const SUBDOMAIN = "examguard-api-f573";
-  const API_BASE = "https://" + SUBDOMAIN + "about:sanitized";
+  const API_BASE = "https://examguard-api-f573.onrender.com/v1";
   const COOLDOWN_MS = 3000;
 
   let sessionId = null;
@@ -82,11 +81,12 @@
 
   async function initAIVision() {
     try {
-      const mpBase = "https://jsdelivr.net";
-      const visionPkg = await import(mpBase + "/+esm");
+      const visionPkg = await import("https://jsdelivr.net");
       const { FaceLandmarker, FilesetResolver } = visionPkg;
 
-      const vision = await FilesetResolver.forVisionTasks(mpBase + "/wasm");
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://jsdelivr.net"
+      );
 
       faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
         baseOptions: {
