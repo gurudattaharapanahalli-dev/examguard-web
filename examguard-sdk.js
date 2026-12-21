@@ -1,5 +1,5 @@
 (function (global) {
-  const HOST = "examguard-api-f573.onrender.com";
+  const HOST = "https://onrender.com";
   const API_BASE = "https://" + HOST + "/v1";
   const COOLDOWN_MS = 3000;
 
@@ -40,30 +40,46 @@
     }).catch(() => {});
   }
 
-  // Detects if palm, tape, or cloth is covering the camera lens
+  // Detects palm/cloth covering camera via darkness OR out-of-focus edge loss
   function isCameraBlocked(video) {
+    const w = 64;
+    const h = 48;
     const c = document.createElement("canvas");
-    c.width = 64;
-    c.height = 48;
+    c.width = w;
+    c.height = h;
     const ctx = c.getContext("2d");
-    ctx.drawImage(video, 0, 0, 64, 48);
-    const data = ctx.getImageData(0, 0, 64, 48).data;
+    ctx.drawImage(video, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
 
+    const gray = new Float32Array(w * h);
     let sum = 0;
-    let sumSq = 0;
-    const pixelCount = data.length / 4;
-
-    for (let i = 0; i < data.length; i += 4) {
-      const brightness = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-      sum += brightness;
-      sumSq += brightness * brightness;
+    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+      const b = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      gray[p] = b;
+      sum += b;
     }
+    const meanBrightness = sum / (w * h);
 
-    const mean = sum / pixelCount;
-    const variance = sumSq / pixelCount - mean * mean;
+    // Measure edge sharpness (neighbor pixel differences)
+    let edgeSum = 0;
+    let count = 0;
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const idx = y * w + x;
+        const dx = Math.abs(gray[idx + 1] - gray[idx - 1]);
+        const dy = Math.abs(gray[idx + w] - gray[idx - w]);
+        edgeSum += dx + dy;
+        count++;
+      }
+    }
+    const avgEdgeSharpness = edgeSum / count;
 
-    // Trigger if frame is very dark (mean < 28) OR completely uniform/blurred by a palm (variance < 80)
-    return { blocked: mean < 28 || variance < 80, mean: Math.round(mean), variance: Math.round(variance) };
+    // Palm near lens = very blurry (avgEdgeSharpness < 6.5) OR very dark (meanBrightness < 35)
+    return {
+      blocked: meanBrightness < 35 || avgEdgeSharpness < 6.5,
+      brightness: Math.round(meanBrightness),
+      sharpness: Number(avgEdgeSharpness.toFixed(1))
+    };
   }
 
   async function initAIVision() {
@@ -83,6 +99,7 @@
         runningMode: "VIDEO",
         numFaces: 3
       });
+      console.log("ExamGuard AI FaceLandmarker active");
     } catch (err) {
       console.warn("ExamGuard MediaPipe fallback (occlusion + browser lockdown active):", err);
     }
@@ -94,12 +111,15 @@
     if (!isExamActive || !videoEl) return;
 
     if (videoEl.readyState >= 2) {
-      // 1. Check for palm / lens obstruction first (works even offline)
       const camCheck = isCameraBlocked(videoEl);
       if (camCheck.blocked) {
-        postEvent("NO_FACE_DETECTED", { reason: "CAMERA_COVERED", brightness: camCheck.mean }, true, "AI_FACE_CHECK");
+        postEvent(
+          "NO_FACE_DETECTED",
+          { reason: "CAMERA_COVERED", brightness: camCheck.brightness, sharpness: camCheck.sharpness },
+          true,
+          "AI_FACE_CHECK"
+        );
       } else if (faceLandmarker) {
-        // 2. Run MediaPipe Face & Gaze detection
         const results = faceLandmarker.detectForVideo(videoEl, performance.now());
         const faces = results.faceLandmarks || [];
 
