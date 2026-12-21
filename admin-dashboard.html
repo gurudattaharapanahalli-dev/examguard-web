@@ -75,8 +75,7 @@
   </div>
 
   <script>
-    const API_HOST = "examguard-api-f573";
-const API_BASE = "https://" + API_HOST + "about:sanitized";
+    const API_BASE = ["https://", "examguard-api-f573", ".onrender", ".com/v1"].join("");
     let allSessions = [];
 
     function checkAuth() {
