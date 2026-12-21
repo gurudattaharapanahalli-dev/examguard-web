@@ -309,8 +309,8 @@ mediaStream.getTracks().forEach((track) => track.stop());
 if (audioCtx && audioCtx.state !== "closed") {
 audioCtx.close().catch(() => {});
 }
-const res = await fetch(${API_BASE}/sessions/${sessionId}/complete, { method: "POST" });
-return res.json();
-}
-};
+const res = await fetch(`${API_BASE}/sessions/${sessionId}/complete`, { method: "POST" });
+      return res.json();
+    }
+  };
 })(window);
