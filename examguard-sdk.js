@@ -1,7 +1,7 @@
 (function (global) {
   const API_BASE = ["https://", "examguard-api-f573", ".onrender", ".com/v1"].join("");
   const COOLDOWN_MS = 3000;
-  
+
   let sessionId = null;
   let videoEl = null;
   let mediaStream = null;
@@ -96,14 +96,20 @@
 
   async function initAIVision() {
     try {
-      const mpBase = "https://jsdelivr.net";
+      const mpBase = ["https://cdn", ".jsdelivr", ".net/npm/@mediapipe/tasks-vision@0.10.14"].join("");
       const visionPkg = await import(mpBase + "/+esm");
       const { FaceLandmarker, FilesetResolver } = visionPkg;
       const vision = await FilesetResolver.forVisionTasks(mpBase + "/wasm");
 
+      const modelUrl = [
+        "https://storage",
+        ".googleapis",
+        ".com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+      ].join("");
+
       faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
         baseOptions: {
-          modelAssetPath: "https://googleapis.com",
+          modelAssetPath: modelUrl,
           delegate: "GPU"
         },
         runningMode: "VIDEO",
@@ -114,8 +120,10 @@
     }
 
     try {
-      await loadScript("https://jsdelivr.net");
-      await loadScript("https://jsdelivr.net");
+      const tfUrl = ["https://cdn", ".jsdelivr", ".net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"].join("");
+      const cocoUrl = ["https://cdn", ".jsdelivr", ".net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"].join("");
+      await loadScript(tfUrl);
+      await loadScript(cocoUrl);
       if (global.cocoSsd) {
         cocoModel = await global.cocoSsd.load({ base: "lite_mobilenet_v2" });
       }
@@ -296,9 +304,13 @@
       window.postMessage({ type: "STOP_EXAM" }, "*");
 
       if (mediaStream) {
-        mediaStream.getTracks().forEach((track) => track.stop());
-      }
-      if (audioCtx && audioCtx.state !== "closed") {
-        audioCtx.close().catch(() => {});
-      }
-
+mediaStream.getTracks().forEach((track) => track.stop());
+}
+if (audioCtx && audioCtx.state !== "closed") {
+audioCtx.close().catch(() => {});
+}
+const res = await fetch(${API_BASE}/sessions/${sessionId}/complete, { method: "POST" });
+return res.json();
+}
+};
+})(window);
