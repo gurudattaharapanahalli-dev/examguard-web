@@ -11,6 +11,11 @@
     .offline { background: #7f1d1d; color: #fca5a5; }
     button { background: #4f46e5; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
     button:hover { background: #4338ca; }
+    button.secondary { background: #334155; margin-left: 8px; }
+    button.secondary:hover { background: #475569; }
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0f172a; }
+    .login-card { background: white; padding: 32px; border-radius: 12px; width: 100%; max-width: 380px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); }
+    .login-card input { width: 100%; box-sizing: border-box; padding: 10px 12px; margin: 6px 0 16px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
     .container { max-width: 1100px; margin: 24px auto; padding: 0 20px; display: grid; grid-template-columns: 1fr 1.4fr; gap: 20px; }
     .card { background: white; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; }
     .session-item { padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
@@ -25,41 +30,128 @@
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <strong>ExamGuard Integrity Console</strong>
-      <span id="statusBadge" class="badge offline">● Connecting...</span>
-      <span id="creditsText" style="font-size: 13px; color: #94a3b8; margin-left: 12px;"></span>
-    </div>
-    <button onclick="loadSessions()">Refresh Feed</button>
-  </header>
 
-  <div class="container">
-    <div class="card">
-      <h3 style="margin-top:0;">Candidate Sessions</h3>
-      <div id="sessionList">Connecting to Render cloud API (may take ~30s on cold start)...</div>
+  <!-- Admin Login Screen -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <h2 style="margin-top:0; color:#0f172a;">ExamGuard Admin Sign In</h2>
+      <p style="font-size:13px; color:#64748b; margin-bottom:20px;">Enter your administrator credentials to view candidate integrity reports.</p>
+      <form onsubmit="handleLogin(event)">
+        <label style="font-size:13px; font-weight:600;">Admin Email</label>
+        <input type="email" id="emailInput" placeholder="admin@examguard.com" required />
+
+        <label style="font-size:13px; font-weight:600;">Password</label>
+        <input type="password" id="passInput" placeholder="••••••••" required />
+
+        <button type="submit" id="loginBtn" style="width:100%; padding:11px;">Sign In to Console</button>
+        <p id="loginError" style="color:#dc2626; font-size:13px; margin-top:12px; display:none;"></p>
+      </form>
     </div>
-    <div class="card" id="detailPane">
-      <p style="color:#64748b;">Click a candidate on the left to inspect their Trust Score and webcam snapshots.</p>
+  </div>
+
+  <!-- Protected Dashboard Screen -->
+  <div id="dashboardView" style="display:none;">
+    <header>
+      <div>
+        <strong>ExamGuard Integrity Console</strong>
+        <span id="statusBadge" class="badge offline">● Connecting...</span>
+        <span id="creditsText" style="font-size: 13px; color: #94a3b8; margin-left: 12px;"></span>
+      </div>
+      <div>
+        <button onclick="loadSessions()">Refresh Feed</button>
+        <button class="secondary" onclick="handleLogout()">Logout</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="card">
+        <h3 style="margin-top:0;">Candidate Sessions</h3>
+        <div id="sessionList">Loading sessions...</div>
+      </div>
+      <div class="card" id="detailPane">
+        <p style="color:#64748b;">Click a candidate on the left to inspect their Trust Score and webcam snapshots.</p>
+      </div>
     </div>
   </div>
 
   <script>
-    const HOST = "examguard-api-f573.onrender.com";
-    const API_URL = "https://" + HOST + "/v1/admin/sessions";
+    const API_BASE = "https://onrender.com";
     let allSessions = [];
 
+    function checkAuth() {
+      const token = sessionStorage.getItem("eg_admin_token");
+      if (token) {
+        document.getElementById("loginView").style.display = "none";
+        document.getElementById("dashboardView").style.display = "block";
+        loadSessions();
+      } else {
+        document.getElementById("loginView").style.display = "flex";
+        document.getElementById("dashboardView").style.display = "none";
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const btn = document.getElementById("loginBtn");
+      const errEl = document.getElementById("loginError");
+      errEl.style.display = "none";
+      btn.disabled = true;
+      btn.innerText = "Signing in (may take ~30s on wake)...";
+
+      try {
+        const res = await fetch(`${API_BASE}/admin/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("emailInput").value,
+            password: document.getElementById("passInput").value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Invalid credentials");
+
+        sessionStorage.setItem("eg_admin_token", data.token);
+        checkAuth();
+      } catch (err) {
+        errEl.innerText = err.message;
+        errEl.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Sign In to Console";
+      }
+    }
+
+    async function handleLogout() {
+      const token = sessionStorage.getItem("eg_admin_token");
+      if (token) {
+        await fetch(`${API_BASE}/admin/logout`, {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + token }
+        }).catch(() => {});
+      }
+      sessionStorage.removeItem("eg_admin_token");
+      checkAuth();
+    }
+
     async function loadSessions() {
+      const token = sessionStorage.getItem("eg_admin_token");
+      if (!token) return checkAuth();
+
       const badge = document.getElementById("statusBadge");
       const listEl = document.getElementById("sessionList");
       badge.className = "badge offline";
       badge.innerText = "● Connecting...";
 
       try {
-        const res = await fetch(API_URL, {
-          headers: { "x-api-key": "pk_live_demo_12345" }
+        const res = await fetch(`${API_BASE}/admin/sessions`, {
+          headers: { "Authorization": "Bearer " + token }
         });
+        if (res.status === 401) {
+          sessionStorage.removeItem("eg_admin_token");
+          return checkAuth();
+        }
         if (!res.ok) throw new Error("API returned " + res.status);
+
         const data = await res.json();
         badge.className = "badge live";
         badge.innerText = "● Live Cloud API Connected";
@@ -67,7 +159,7 @@
         allSessions = data.sessions || [];
 
         if (allSessions.length === 0) {
-          listEl.innerHTML = "<p style='color:#64748b;font-size:14px;'>Connected! No exams yet. Double-click <b>test-exam.html</b> and click <b>Start Exam</b> first.</p>";
+          listEl.innerHTML = "<p style='color:#64748b;font-size:14px;'>Connected! No exams recorded yet.</p>";
           return;
         }
 
@@ -88,7 +180,7 @@
       } catch (e) {
         badge.className = "badge offline";
         badge.innerText = "● Server Waking / Offline";
-        listEl.innerHTML = "<p style='color:#b91c1c;font-size:14px;'>Could not reach Render API yet (free tier takes ~30s to wake up). Click <b>Refresh Feed</b> in a few seconds.</p>";
+        listEl.innerHTML = "<p style='color:#b91c1c;font-size:14px;'>Could not reach Render API yet. Click <b>Refresh Feed</b> in a few seconds.</p>";
       }
     }
 
@@ -125,7 +217,7 @@
       `;
     }
 
-    loadSessions();
+    checkAuth();
   </script>
 </body>
 </html>
