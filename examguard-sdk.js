@@ -1,13 +1,18 @@
 (function (global) {
-  const API_BASE = "https://examguard-api-f573.onrender.com/v1";
+  const API_BASE = "https://examguard-web-uj17.onrender.com";
   const COOLDOWN_MS = 3000;
 
   let sessionId = null;
   let videoEl = null;
+  let mediaStream = null;
   let faceLandmarker = null;
+  let cocoModel = null;
+  let audioCtx = null;
   let isExamActive = false;
   let lastKeyTime = Date.now();
   let burstChars = 0;
+  let lastObjectCheck = 0;
+  let speechFrames = 0;
   const lastEventTimestamps = {};
 
   function canTrigger(cooldownKey) {
@@ -39,7 +44,17 @@
     }).catch(() => {});
   }
 
-  // Detects palm/cloth covering camera via darkness OR out-of-focus edge loss
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)) return resolve();
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
   function isCameraBlocked(video) {
     const w = 64;
     const h = 48;
@@ -81,12 +96,10 @@
 
   async function initAIVision() {
     try {
-      const visionPkg = await import("https://jsdelivr.net");
+      const mpBase = "https://jsdelivr.net";
+      const visionPkg = await import(mpBase + "/+esm");
       const { FaceLandmarker, FilesetResolver } = visionPkg;
-
-      const vision = await FilesetResolver.forVisionTasks(
-        "https://jsdelivr.net"
-      );
+      const vision = await FilesetResolver.forVisionTasks(mpBase + "/wasm");
 
       faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
         baseOptions: {
@@ -97,13 +110,70 @@
         numFaces: 3
       });
     } catch (err) {
-      console.warn("ExamGuard MediaPipe fallback (occlusion + browser lockdown active):", err);
+      console.warn("ExamGuard MediaPipe fallback:", err);
+    }
+
+    try {
+      await loadScript("https://jsdelivr.net");
+      await loadScript("https://jsdelivr.net");
+      if (global.cocoSsd) {
+        cocoModel = await global.cocoSsd.load({ base: "lite_mobilenet_v2" });
+      }
+    } catch (err) {
+      console.warn("ExamGuard COCO-SSD fallback:", err);
     }
 
     runAIDetectionLoop();
   }
 
-  function runAIDetectionLoop() {
+  function initAudioMonitoring(stream) {
+    try {
+      const AudioContextClass = global.AudioContext || global.webkitAudioContext;
+      if (!AudioContextClass || stream.getAudioTracks().length === 0) return;
+
+      audioCtx = new AudioContextClass();
+      const source = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.8;
+      source.connect(analyser);
+
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+      const binSize = audioCtx.sampleRate / analyser.fftSize;
+      const minBin = Math.floor(300 / binSize);
+      const maxBin = Math.min(dataArray.length - 1, Math.ceil(3400 / binSize));
+
+      const audioInterval = setInterval(() => {
+        if (!isExamActive) {
+          clearInterval(audioInterval);
+          return;
+        }
+        analyser.getByteFrequencyData(dataArray);
+
+        let voiceEnergySum = 0;
+        let binCount = 0;
+        for (let i = minBin; i <= maxBin; i++) {
+          voiceEnergySum += dataArray[i];
+          binCount++;
+        }
+        const avgVoiceLevel = voiceEnergySum / (binCount || 1);
+
+        if (avgVoiceLevel > 28) {
+          speechFrames++;
+          if (speechFrames >= 3) {
+            postEvent("VOICE_DETECTED", { audioLevel: Math.round(avgVoiceLevel) }, true, "AUDIO_VOICE");
+            speechFrames = 0;
+          }
+        } else {
+          speechFrames = Math.max(0, speechFrames - 1);
+        }
+      }, 500);
+    } catch (err) {
+      console.warn("ExamGuard Audio Monitor fallback:", err);
+    }
+  }
+
+  async function runAIDetectionLoop() {
     if (!isExamActive || !videoEl) return;
 
     if (videoEl.readyState >= 2) {
@@ -115,26 +185,45 @@
           true,
           "AI_FACE_CHECK"
         );
-      } else if (faceLandmarker) {
-        const results = faceLandmarker.detectForVideo(videoEl, performance.now());
-        const faces = results.faceLandmarks || [];
+      } else {
+        if (faceLandmarker) {
+          const results = faceLandmarker.detectForVideo(videoEl, performance.now());
+          const faces = results.faceLandmarks || [];
 
-        if (faces.length === 0) {
-          postEvent("NO_FACE_DETECTED", {}, true, "AI_FACE_CHECK");
-        } else if (faces.length > 1) {
-          postEvent("MULTIPLE_FACES", { count: faces.length }, true, "AI_FACE_CHECK");
-        } else {
-          const lm = faces[0];
-          const noseX = lm[1].x;
-          const leftEyeX = lm[33].x;
-          const rightEyeX = lm[263].x;
-          const eyeMidX = (leftEyeX + rightEyeX) / 2;
-          const eyeSpan = Math.abs(rightEyeX - leftEyeX) || 0.01;
-          const yawOffset = Math.abs(noseX - eyeMidX) / eyeSpan;
+          if (faces.length === 0) {
+            postEvent("NO_FACE_DETECTED", {}, true, "AI_FACE_CHECK");
+          } else if (faces.length > 1) {
+            postEvent("MULTIPLE_FACES", { count: faces.length }, true, "AI_FACE_CHECK");
+          } else {
+            const lm = faces[0];
+            const noseX = lm[1].x;
+            const leftEyeX = lm[33].x;
+            const rightEyeX = lm[263].x;
+            const eyeMidX = (leftEyeX + rightEyeX) / 2;
+            const eyeSpan = Math.abs(rightEyeX - leftEyeX) || 0.01;
+            const yawOffset = Math.abs(noseX - eyeMidX) / eyeSpan;
 
-          if (yawOffset > 0.38) {
-            postEvent("LOOKING_AWAY_FROM_SCREEN", { yawOffset: Number(yawOffset.toFixed(2)) }, true, "AI_FACE_CHECK");
+            if (yawOffset > 0.38) {
+              postEvent("LOOKING_AWAY_FROM_SCREEN", { yawOffset: Number(yawOffset.toFixed(2)) }, true, "AI_FACE_CHECK");
+            }
           }
+        }
+
+        const now = Date.now();
+        if (cocoModel && now - lastObjectCheck > 2000) {
+          lastObjectCheck = now;
+          try {
+            const predictions = await cocoModel.detect(videoEl);
+            const phone = predictions.find((p) => p.class === "cell phone" && p.score >= 0.55);
+            if (phone) {
+              postEvent(
+                "PHONE_DETECTED",
+                { object: phone.class, confidence: Number(phone.score.toFixed(2)) },
+                true,
+                "OBJECT_PHONE"
+              );
+            }
+          } catch (_) {}
         }
       }
     }
@@ -188,13 +277,15 @@
       sessionId = data.sessionId;
       isExamActive = true;
 
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       videoEl = document.createElement("video");
-      videoEl.srcObject = stream;
+      videoEl.srcObject = mediaStream;
+      videoEl.muted = true;
       await videoEl.play();
 
       window.postMessage({ type: "EXAM_START", sessionId }, "*");
       attachSecurityListeners();
+      initAudioMonitoring(mediaStream);
       initAIVision();
       return sessionId;
     },
@@ -204,12 +295,10 @@
       isExamActive = false;
       window.postMessage({ type: "STOP_EXAM" }, "*");
 
-      if (videoEl && videoEl.srcObject) {
-        videoEl.srcObject.getTracks().forEach((track) => track.stop());
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+      }
+      if (audioCtx && audioCtx.state !== "closed") {
+        audioCtx.close().catch(() => {});
       }
 
-      const res = await fetch(`${API_BASE}/sessions/${sessionId}/complete`, { method: "POST" });
-      return res.json();
-    }
-  };
-})(window);
