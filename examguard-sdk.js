@@ -134,7 +134,7 @@
     runAIDetectionLoop();
   }
 
-      function initAudioMonitoring(stream) {
+       function initAudioMonitoring(stream) {
     try {
       const AudioContextClass = global.AudioContext || global.webkitAudioContext;
       if (!AudioContextClass || stream.getAudioTracks().length === 0) return;
@@ -143,17 +143,17 @@
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 1024;
-      analyser.smoothingTimeConstant = 0.5;
+      analyser.smoothingTimeConstant = 0.4;
       source.connect(analyser);
 
       const dataArray = new Uint8Array(analyser.frequencyBinCount);
       const binSize = audioCtx.sampleRate / analyser.fftSize;
 
-      // Fundamental human speech harmonics (300Hz - 2400Hz)
-      const voiceMin = Math.floor(300 / binSize);
-      const voiceMax = Math.min(dataArray.length - 1, Math.ceil(2400 / binSize));
+      // Fundamental human speech band (250Hz - 2800Hz)
+      const voiceMin = Math.floor(250 / binSize);
+      const voiceMax = Math.min(dataArray.length - 1, Math.ceil(2800 / binSize));
 
-      let noiseFloor = 40;
+      let noiseFloor = 12;
       let warmupTicks = 0;
       let syllableTransitions = 0;
       let wasSpeaking = false;
@@ -175,27 +175,27 @@
           count++;
         }
         const avg = sum / (count || 1);
-        // Harmonic crest factor: human voice has sharp harmonic peaks (peak >> avg), AC noise is flat
         const crestFactor = peak / (avg || 1);
 
-        // Calibrate baseline for first 3 seconds (15 ticks @ 200ms)
-        if (warmupTicks < 15) {
+        // Calibrate noise-suppressed baseline for first 2 seconds (10 ticks @ 200ms)
+        if (warmupTicks < 10) {
           noiseFloor = warmupTicks === 0 ? avg : noiseFloor * 0.7 + avg * 0.3;
           warmupTicks++;
           return;
         }
 
-        // Must be +22 units louder than AC baseline, minimum absolute volume 48, AND have vocal harmonics (crestFactor > 2.1)
-        const isVocalBurst = avg > noiseFloor + 22 && avg > 48 && crestFactor > 2.1;
+        // Tuned for noise-suppressed laptop mics: +10 above baseline, min level 18, harmonic peak > 1.45
+        const isVocalBurst = avg > noiseFloor + 10 && avg > 18 && crestFactor > 1.45;
 
         if (isVocalBurst) {
-          // Only count NEW syllable onsets (transition from quiet -> speaking), never continuous hum
           if (!wasSpeaking) {
             syllableTransitions++;
+          } else {
+            syllableTransitions += 0.35;
           }
           wasSpeaking = true;
 
-          if (syllableTransitions >= 3) {
+          if (syllableTransitions >= 2.2) {
             postEvent(
               "VOICE_DETECTED",
               { level: Math.round(avg), baseline: Math.round(noiseFloor), crest: Number(crestFactor.toFixed(1)) },
@@ -206,10 +206,8 @@
           }
         } else {
           wasSpeaking = false;
-          // Decay syllable counter slowly so 3 syllables within ~4 seconds triggers
-          syllableTransitions = Math.max(0, syllableTransitions - 0.15);
-          // Continuously track AC/fan noise floor
-          noiseFloor = noiseFloor * 0.92 + avg * 0.08;
+          syllableTransitions = Math.max(0, syllableTransitions - 0.12);
+          noiseFloor = noiseFloor * 0.94 + avg * 0.06;
         }
       }, 200);
     } catch (err) {
@@ -368,7 +366,7 @@ function startTerminationWatchdog() {
         audio: {
           noiseSuppression: true,
           echoCancellation: true,
-          autoGainControl: false
+          autoGainControl: true
         }
       });
       videoEl = document.createElement("video");
