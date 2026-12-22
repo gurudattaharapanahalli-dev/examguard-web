@@ -134,7 +134,7 @@
     runAIDetectionLoop();
   }
 
-       function initAudioMonitoring(stream) {
+         function initAudioMonitoring(stream) {
     try {
       const AudioContextClass = global.AudioContext || global.webkitAudioContext;
       if (!AudioContextClass || stream.getAudioTracks().length === 0) return;
@@ -142,21 +142,18 @@
       audioCtx = new AudioContextClass();
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 1024;
-      analyser.smoothingTimeConstant = 0.4;
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.6;
       source.connect(analyser);
 
       const dataArray = new Uint8Array(analyser.frequencyBinCount);
       const binSize = audioCtx.sampleRate / analyser.fftSize;
-
-      // Fundamental human speech band (250Hz - 2800Hz)
       const voiceMin = Math.floor(250 / binSize);
-      const voiceMax = Math.min(dataArray.length - 1, Math.ceil(2800 / binSize));
+      const voiceMax = Math.min(dataArray.length - 1, Math.ceil(3000 / binSize));
 
-      let noiseFloor = 12;
+      let noiseFloor = 10;
       let warmupTicks = 0;
-      let syllableTransitions = 0;
-      let wasSpeaking = false;
+      let speechHits = 0;
 
       const audioInterval = setInterval(() => {
         if (!isExamActive) {
@@ -166,48 +163,36 @@
         analyser.getByteFrequencyData(dataArray);
 
         let sum = 0;
-        let peak = 0;
         let count = 0;
         for (let i = voiceMin; i <= voiceMax; i++) {
-          const val = dataArray[i];
-          sum += val;
-          if (val > peak) peak = val;
+          sum += dataArray[i];
           count++;
         }
         const avg = sum / (count || 1);
-        const crestFactor = peak / (avg || 1);
 
-        // Calibrate noise-suppressed baseline for first 2 seconds (10 ticks @ 200ms)
+        // Calibrate AC/room baseline for first 2 seconds (10 ticks @ 200ms)
         if (warmupTicks < 10) {
           noiseFloor = warmupTicks === 0 ? avg : noiseFloor * 0.7 + avg * 0.3;
           warmupTicks++;
           return;
         }
 
-        // Tuned for noise-suppressed laptop mics: +10 above baseline, min level 18, harmonic peak > 1.45
-        const isVocalBurst = avg > noiseFloor + 10 && avg > 18 && crestFactor > 1.45;
-
-        if (isVocalBurst) {
-          if (!wasSpeaking) {
-            syllableTransitions++;
-          } else {
-            syllableTransitions += 0.35;
-          }
-          wasSpeaking = true;
-
-          if (syllableTransitions >= 2.2) {
+        // Trigger if voice rises at least +8 units above calibrated AC floor AND above minimum silence (14)
+        if (avg > noiseFloor + 8 && avg > 14) {
+          speechHits++;
+          if (speechHits >= 3) {
             postEvent(
               "VOICE_DETECTED",
-              { level: Math.round(avg), baseline: Math.round(noiseFloor), crest: Number(crestFactor.toFixed(1)) },
+              { level: Math.round(avg), baseline: Math.round(noiseFloor) },
               true,
               "AUDIO_VOICE"
             );
-            syllableTransitions = 0;
+            speechHits = 0;
           }
         } else {
-          wasSpeaking = false;
-          syllableTransitions = Math.max(0, syllableTransitions - 0.12);
-          noiseFloor = noiseFloor * 0.94 + avg * 0.06;
+          speechHits = Math.max(0, speechHits - 0.5);
+          // Slowly adapt baseline to steady AC hum
+          noiseFloor = noiseFloor * 0.96 + avg * 0.04;
         }
       }, 200);
     } catch (err) {
