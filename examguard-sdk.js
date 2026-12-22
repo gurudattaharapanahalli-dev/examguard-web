@@ -349,6 +349,7 @@ function startTerminationWatchdog() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to initialize ExamGuard session");
       sessionId = data.sessionId;
+      activeRules = data.rules || {};
       isExamActive = true;
 
             mediaStream = await navigator.mediaDevices.getUserMedia({
