@@ -134,7 +134,7 @@
     runAIDetectionLoop();
   }
 
-  function initAudioMonitoring(stream) {
+    function initAudioMonitoring(stream) {
     try {
       const AudioContextClass = global.AudioContext || global.webkitAudioContext;
       if (!AudioContextClass || stream.getAudioTracks().length === 0) return;
@@ -142,14 +142,25 @@
       audioCtx = new AudioContextClass();
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.8;
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.7;
       source.connect(analyser);
 
       const dataArray = new Uint8Array(analyser.frequencyBinCount);
       const binSize = audioCtx.sampleRate / analyser.fftSize;
-      const minBin = Math.floor(300 / binSize);
-      const maxBin = Math.min(dataArray.length - 1, Math.ceil(3400 / binSize));
+
+      // Low-frequency AC/fan rumble band (60Hz - 220Hz)
+      const lowMin = Math.max(1, Math.floor(60 / binSize));
+      const lowMax = Math.floor(220 / binSize);
+
+      // Human vocal formants band (350Hz - 3000Hz)
+      const voiceMin = Math.floor(350 / binSize);
+      const voiceMax = Math.min(dataArray.length - 1, Math.ceil(3000 / binSize));
+
+      let noiseFloor = 35;
+      let calibrationSamples = 0;
+      let speechBurstCount = 0;
+      let lastWasSpeech = false;
 
       const audioInterval = setInterval(() => {
         if (!isExamActive) {
@@ -158,28 +169,60 @@
         }
         analyser.getByteFrequencyData(dataArray);
 
-        let voiceEnergySum = 0;
-        let binCount = 0;
-        for (let i = minBin; i <= maxBin; i++) {
-          voiceEnergySum += dataArray[i];
-          binCount++;
+        let lowSum = 0, lowCount = 0;
+        for (let i = lowMin; i <= lowMax; i++) {
+          lowSum += dataArray[i];
+          lowCount++;
         }
-        const avgVoiceLevel = voiceEnergySum / (binCount || 1);
+        const lowRumble = lowSum / (lowCount || 1);
 
-        if (avgVoiceLevel > 28) {
-          speechFrames++;
-          if (speechFrames >= 3) {
-            postEvent("VOICE_DETECTED", { audioLevel: Math.round(avgVoiceLevel) }, true, "AUDIO_VOICE");
-            speechFrames = 0;
+        let voiceSum = 0, voiceCount = 0;
+        for (let i = voiceMin; i <= voiceMax; i++) {
+          voiceSum += dataArray[i];
+          voiceCount++;
+        }
+        const voiceLevel = voiceSum / (voiceCount || 1);
+
+        // Calibrate room AC/fan baseline during first 3 seconds (12 ticks @ 250ms)
+        if (calibrationSamples < 12) {
+          noiseFloor = calibrationSamples === 0 ? voiceLevel : (noiseFloor * 0.7 + voiceLevel * 0.3);
+          calibrationSamples++;
+          return;
+        }
+
+        // Speech must rise clearly above AC baseline AND dominate low-frequency AC rumble
+        const isSpeechFrame = (voiceLevel > noiseFloor + 16) && (voiceLevel > lowRumble * 0.85) && (voiceLevel > 38);
+
+        if (isSpeechFrame) {
+          // Count syllable transitions (speech modulation) rather than flat constant hum
+          if (!lastWasSpeech) {
+            speechBurstCount++;
+          } else {
+            speechBurstCount += 0.5;
+          }
+          lastWasSpeech = true;
+
+          if (speechBurstCount >= 3.5) {
+            postEvent(
+              "VOICE_DETECTED",
+              { voiceLevel: Math.round(voiceLevel), baseline: Math.round(noiseFloor) },
+              true,
+              "AUDIO_VOICE"
+            );
+            speechBurstCount = 0;
           }
         } else {
-          speechFrames = Math.max(0, speechFrames - 1);
+          lastWasSpeech = false;
+          speechBurstCount = Math.max(0, speechBurstCount - 0.4);
+          // Slowly adapt noise floor to steady AC/fan background noise
+          noiseFloor = noiseFloor * 0.95 + voiceLevel * 0.05;
         }
-      }, 500);
+      }, 250);
     } catch (err) {
       console.warn("ExamGuard Audio Monitor fallback:", err);
     }
   }
+
 
   async function runAIDetectionLoop() {
     if (!isExamActive || !videoEl) return;
