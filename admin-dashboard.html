@@ -2,224 +2,259 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>ExamGuard — Admin Integrity Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExamGuard — Admin Integrity Console</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
-    header { background: #0f172a; color: white; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
-    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; margin-left: 12px; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f1f5f9; color: #0f172a; }
+    header { background: #0f172a; color: white; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; border-bottom: 3px solid #2563eb; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; margin-left: 10px; }
     .live { background: #064e3b; color: #6ee7b7; }
     .offline { background: #7f1d1d; color: #fca5a5; }
-    button { background: #4f46e5; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
-    button:hover { background: #4338ca; }
-    button.secondary { background: #334155; margin-left: 8px; }
-    button.secondary:hover { background: #475569; }
-    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0f172a; }
-    .login-card { background: white; padding: 32px; border-radius: 12px; width: 100%; max-width: 380px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); }
-    .login-card input { width: 100%; box-sizing: border-box; padding: 10px 12px; margin: 6px 0 16px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
-    .container { max-width: 1100px; margin: 24px auto; padding: 0 20px; display: grid; grid-template-columns: 1fr 1.4fr; gap: 20px; }
-    .card { background: white; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; }
-    .session-item { padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
-    .session-item:hover, .session-item.active { border-color: #4f46e5; background: #eef2ff; }
-    .score { padding: 4px 10px; border-radius: 999px; font-weight: bold; font-size: 13px; }
+    button { background: #2563eb; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px; }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #334155; }
+    button.green-btn { background: #059669; }
+    button.red-btn { background: #dc2626; }
+    button.amber-btn { background: #d97706; }
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #090e1a; padding: 16px; }
+    .login-card { background: white; padding: 32px; border-radius: 12px; width: 100%; max-width: 380px; }
+    .login-card input { width: 100%; padding: 10px 12px; margin: 6px 0 16px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+    .kpi-grid { max-width: 1180px; margin: 20px auto 0; padding: 0 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    .kpi-card { background: white; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 18px; }
+    .kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; }
+    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 4px; }
+    .container { max-width: 1180px; margin: 18px auto 32px; padding: 0 20px; display: grid; grid-template-columns: 1fr 1.5fr; gap: 20px; }
+    @media (max-width: 820px) { .container { grid-template-columns: 1fr; } }
+    .card { background: white; border: 1px solid #cbd5e1; border-radius: 10px; padding: 20px; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+    .toolbar input, .toolbar select { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; }
+    .toolbar input { flex: 1; }
+    .session-item { padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 8px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+    .session-item:hover, .session-item.active { border-color: #2563eb; background: #eff6ff; }
+    .score { padding: 4px 10px; border-radius: 999px; font-weight: bold; font-size: 12px; }
     .green { background: #d1fae5; color: #065f46; }
     .amber { background: #fef3c7; color: #92400e; }
     .red { background: #fee2e2; color: #991b1b; }
-    .event-box { padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .penalty { background: #fee2e2; color: #b91c1c; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
-    img.snap { width: 140px; height: 95px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; }
+    .verdict-pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; margin-top: 4px; background: #e2e8f0; color: #334155; }
+    .verdict-APPROVED { background: #d1fae5; color: #065f46; }
+    .verdict-DISQUALIFIED, .verdict-FORCE_TERMINATED { background: #fee2e2; color: #991b1b; }
+    .control-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 16px; }
+    .event-box { padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .penalty { background: #fee2e2; color: #b91c1c; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+    img.snap { width: 136px; height: 92px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; }
   </style>
 </head>
 <body>
-
-    <!-- Admin Login Screen -->
   <div id="loginView" class="login-wrap">
     <div class="login-card">
-      <h2 style="margin-top:0; color:#0f172a;">ExamGuard Admin Sign In</h2>
-      <p style="font-size:13px; color:#64748b; margin-bottom:20px;">Enter your administrator credentials to view candidate integrity reports.</p>
+      <h2 style="margin-top:0;">ExamGuard Admin Sign In</h2>
+      <p style="font-size:13px; color:#64748b; margin-bottom:20px;">Enter administrator credentials to manage proctored sessions.</p>
       <form id="loginForm" autocomplete="off" onsubmit="handleLogin(event)">
         <label style="font-size:13px; font-weight:600;">Admin Email</label>
         <input type="email" id="emailInput" autocomplete="off" placeholder="admin@examguard.com" required />
-
         <label style="font-size:13px; font-weight:600;">Password</label>
         <input type="password" id="passInput" autocomplete="new-password" placeholder="••••••••" required />
-
-        <button type="submit" id="loginBtn" style="width:100%; padding:11px;">Sign In to Console</button>
+        <button type="submit" id="loginBtn" style="width:100%; padding:11px; font-size:14px;">Sign In to Console</button>
         <p id="loginError" style="color:#dc2626; font-size:13px; margin-top:12px; display:none;"></p>
       </form>
     </div>
   </div>
 
-
-  <!-- Protected Dashboard Screen -->
   <div id="dashboardView" style="display:none;">
     <header>
-      <div>
-        <strong>ExamGuard Integrity Console</strong>
-        <span id="statusBadge" class="badge offline">● Connecting...</span>
-        <span id="creditsText" style="font-size: 13px; color: #94a3b8; margin-left: 12px;"></span>
-      </div>
-      <div>
-        <button onclick="loadSessions()">Refresh Feed</button>
-        <button class="secondary" onclick="handleLogout()">Logout</button>
-      </div>
+      <div><strong>ExamGuard Integrity Console</strong><span id="statusBadge" class="badge offline">● Connecting...</span><span id="creditsText" style="font-size:12px;color:#94a3b8;margin-left:10px;"></span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="green-btn" onclick="exportCSV()">Export CSV</button><button onclick="loadSessions()">Refresh Feed</button><button class="secondary" onclick="handleLogout()">Logout</button></div>
     </header>
-
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Total Sessions</div><div class="kpi-val" id="kpiTotal">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">High Risk (&lt;60 Score)</div><div class="kpi-val" style="color:#dc2626;" id="kpiFlagged">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Average Trust Score</div><div class="kpi-val" style="color:#2563eb;" id="kpiAvg">--%</div></div>
+    </div>
     <div class="container">
       <div class="card">
-        <h3 style="margin-top:0;">Candidate Sessions</h3>
+        <h3 style="margin-top:0;font-size:16px;">Candidate Sessions</h3>
+        <div class="toolbar"><input type="text" id="searchInput" oninput="renderSessionList()" placeholder="Search name or email..." /><select id="filterSelect" onchange="renderSessionList()"><option value="ALL">All</option><option value="HIGH_RISK">High Risk (&lt;60)</option><option value="APPROVED">Approved</option><option value="DISQUALIFIED">Disqualified</option></select></div>
         <div id="sessionList">Loading sessions...</div>
       </div>
-      <div class="card" id="detailPane">
-        <p style="color:#64748b;">Click a candidate on the left to inspect their Trust Score and webcam snapshots.</p>
-      </div>
+      <div class="card" id="detailPane"><p style="color:#64748b;font-size:14px;">Click a candidate on the left to inspect their Trust Score, manage verdicts, and audit snapshots.</p></div>
     </div>
   </div>
 
   <script>
     const API_BASE = ["https://", "examguard-api-f573", ".onrender", ".com/v1"].join("");
-    let allSessions = [];
+    let allSessions = [], selectedSessionId = null;
 
     function checkAuth() {
       const token = sessionStorage.getItem("eg_admin_token");
-      if (token) {
-        document.getElementById("loginView").style.display = "none";
-        document.getElementById("dashboardView").style.display = "block";
-        loadSessions();
-      } else {
-        document.getElementById("loginView").style.display = "flex";
-        document.getElementById("dashboardView").style.display = "none";
-      }
+      document.getElementById("loginView").style.display = token ? "none" : "flex";
+      document.getElementById("dashboardView").style.display = token ? "block" : "none";
+      if (token) loadSessions();
     }
 
     async function handleLogin(e) {
       e.preventDefault();
-      const btn = document.getElementById("loginBtn");
-      const errEl = document.getElementById("loginError");
-      errEl.style.display = "none";
-      btn.disabled = true;
-      btn.innerText = "Signing in (may take ~30s on wake)...";
-
+      const btn = document.getElementById("loginBtn"), errEl = document.getElementById("loginError");
+      errEl.style.display = "none"; btn.disabled = true; btn.innerText = "Signing in...";
       try {
-        const res = await fetch(`${API_BASE}/admin/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: document.getElementById("emailInput").value,
-            password: document.getElementById("passInput").value
-          })
-        });
+        const res = await fetch(`${API_BASE}/admin/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: document.getElementById("emailInput").value, password: document.getElementById("passInput").value }) });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Invalid credentials");
-
-        sessionStorage.setItem("eg_admin_token", data.token);
-        checkAuth();
-      } catch (err) {
-        errEl.innerText = err.message;
-        errEl.style.display = "block";
-      } finally {
-        btn.disabled = false;
-        btn.innerText = "Sign In to Console";
-      }
+        sessionStorage.setItem("eg_admin_token", data.token); checkAuth();
+      } catch (err) { errEl.innerText = err.message; errEl.style.display = "block"; }
+      finally { btn.disabled = false; btn.innerText = "Sign In to Console"; }
     }
 
-   async function handleLogout() {
-  const token = sessionStorage.getItem("eg_admin_token");
-  if (token) {
-    await fetch(`${API_BASE}/admin/logout`, {
-      method: "POST",
-      headers: { "Authorization": "Bearer " + token }
-    }).catch(() => {});
-  }
-  sessionStorage.removeItem("eg_admin_token");
-  document.getElementById("emailInput").value = "";
-  document.getElementById("passInput").value = "";
-  document.getElementById("loginError").style.display = "none";
-  checkAuth();
-}
-
+    async function handleLogout() {
+      const token = sessionStorage.getItem("eg_admin_token");
+      if (token) await fetch(`${API_BASE}/admin/logout`, { method: "POST", headers: { "Authorization": "Bearer " + token } }).catch(() => {});
+      sessionStorage.removeItem("eg_admin_token");
+      document.getElementById("emailInput").value = ""; document.getElementById("passInput").value = "";
+      document.getElementById("loginError").style.display = "none"; checkAuth();
+    }
 
     async function loadSessions() {
       const token = sessionStorage.getItem("eg_admin_token");
       if (!token) return checkAuth();
-
       const badge = document.getElementById("statusBadge");
-      const listEl = document.getElementById("sessionList");
-      badge.className = "badge offline";
-      badge.innerText = "● Connecting...";
-
+      badge.className = "badge offline"; badge.innerText = "● Connecting...";
       try {
-        const res = await fetch(`${API_BASE}/admin/sessions`, {
-          headers: { "Authorization": "Bearer " + token }
-        });
-        if (res.status === 401) {
-          sessionStorage.removeItem("eg_admin_token");
-          return checkAuth();
-        }
-        if (!res.ok) throw new Error("API returned " + res.status);
-
+        const res = await fetch(`${API_BASE}/admin/sessions`, { headers: { "Authorization": "Bearer " + token } });
+        if (res.status === 401) { sessionStorage.removeItem("eg_admin_token"); return checkAuth(); }
+        if (!res.ok) throw new Error("API " + res.status);
         const data = await res.json();
-        badge.className = "badge live";
-        badge.innerText = "● Live Cloud API Connected";
+        badge.className = "badge live"; badge.innerText = "● Live Cloud API Connected";
         document.getElementById("creditsText").innerText = `${data.tenant} | Credits: ${data.credits}`;
         allSessions = data.sessions || [];
-
-        if (allSessions.length === 0) {
-          listEl.innerHTML = "<p style='color:#64748b;font-size:14px;'>Connected! No exams recorded yet.</p>";
-          return;
+        document.getElementById("kpiTotal").innerText = allSessions.length;
+        document.getElementById("kpiFlagged").innerText = allSessions.filter(s => s.trustScore < 60).length;
+        const avg = allSessions.length ? Math.round(allSessions.reduce((sum, s) => sum + s.trustScore, 0) / allSessions.length) : 0;
+        document.getElementById("kpiAvg").innerText = allSessions.length ? `${avg}%` : "--%";
+               renderSessionList();
+        if (allSessions.length > 0) {
+          const target = allSessions.find(s => s.sessionId === selectedSessionId) || allSessions[allSessions.length - 1];
+          showDetails(target.sessionId);
+        } else {
+          document.getElementById("detailPane").innerHTML = "<p style='color:#64748b;font-size:14px;'>No sessions recorded yet.</p>";
         }
-
-        listEl.innerHTML = allSessions.map((s, idx) => {
-          const cls = s.trustScore >= 85 ? "green" : s.trustScore >= 60 ? "amber" : "red";
-          return `
-            <div class="session-item" onclick="showDetails(${idx})">
-              <div>
-                <strong>${s.candidateName}</strong><br/>
-                <small style="color:#64748b;">${s.examId} • ${s.events.length} flags</small>
-              </div>
-              <span class="score ${cls}">${s.trustScore}%</span>
-            </div>
-          `;
-        }).join("");
-
-        showDetails(allSessions.length - 1);
       } catch (e) {
         badge.className = "badge offline";
         badge.innerText = "● Server Waking / Offline";
-        listEl.innerHTML = "<p style='color:#b91c1c;font-size:14px;'>Could not reach Render API yet. Click <b>Refresh Feed</b> in a few seconds.</p>";
       }
     }
 
-    function showDetails(index) {
-      const s = allSessions[index];
-      if (!s) return;
-      const pane = document.getElementById("detailPane");
-      const eventsHtml = s.events.length === 0
-        ? "<p style='color:#059669;'>No cheating flags detected.</p>"
-        : s.events.map(ev => `
-            <div class="event-box">
-              <div>
-                <span class="penalty">-${ev.penalty} pts</span>
-                <strong>${ev.eventType}</strong>
-                <div style="font-size:12px;color:#64748b;margin-top:4px;">${new Date(ev.timestamp).toLocaleTimeString()}</div>
-              </div>
-              ${ev.snapshot ? `<img class="snap" src="${ev.snapshot}" alt="Evidence"/>` : ""}
-            </div>
-          `).join("");
+    function renderSessionList() {
+      const listEl = document.getElementById("sessionList");
+      const q = document.getElementById("searchInput").value.toLowerCase();
+      const f = document.getElementById("filterSelect").value;
+      const filtered = allSessions.filter(s => {
+        if (!s.candidateName.toLowerCase().includes(q) && !s.candidateEmail.toLowerCase().includes(q)) return false;
+        if (f === "HIGH_RISK") return s.trustScore < 60;
+        if (f === "APPROVED") return s.verdict === "APPROVED";
+        if (f === "DISQUALIFIED") return s.verdict === "DISQUALIFIED" || s.verdict === "FORCE_TERMINATED";
+        return true;
+      });
+      if (!filtered.length) {
+        listEl.innerHTML = "<p style='color:#64748b;font-size:13px;'>No matching sessions.</p>";
+        return;
+      }
+      listEl.innerHTML = filtered.slice().reverse().map(s => {
+        const cls = s.trustScore >= 85 ? "green" : s.trustScore >= 60 ? "amber" : "red";
+        return `<div class="session-item ${s.sessionId === selectedSessionId ? "active" : ""}" onclick="showDetails('${s.sessionId}')">
+          <div><strong>${s.candidateName}</strong><br/><small style="color:#64748b;">${s.examId} • ${s.events.length} flags • ${s.status}</small><br/>
+          <span class="verdict-pill verdict-${s.verdict}">Verdict: ${s.verdict}</span></div>
+          <span class="score ${cls}">${s.trustScore}%</span></div>`;
+      }).join("");
+    }
 
-      pane.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:12px;margin-bottom:16px;">
+    function showDetails(sessionId) {
+      selectedSessionId = sessionId;
+      renderSessionList();
+      const s = allSessions.find(item => item.sessionId === sessionId);
+      if (!s) return;
+      const eventsHtml = !s.events.length
+        ? "<p style='color:#059669;font-size:14px;'>No cheating flags detected.</p>"
+        : s.events.map(ev => `
+          <div class="event-box">
+            <div>
+              <span class="penalty">-${ev.penalty} pts</span> <strong style="font-size:13px;">${ev.eventType}</strong>
+              <div style="font-size:11px;color:#64748b;margin-top:4px;">${new Date(ev.timestamp).toLocaleString()}</div>
+              <button style="background:#e2e8f0;color:#1e293b;font-size:11px;padding:4px 8px;margin-top:6px;" onclick="dismissFlag('${s.sessionId}','${ev.id}')">Dismiss False Positive (+${ev.penalty} pts)</button>
+            </div>
+            ${ev.snapshot ? `<img class="snap" src="${ev.snapshot}" alt="Evidence"/>` : ""}
+          </div>`).join("");
+
+      document.getElementById("detailPane").innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #e2e8f0;padding-bottom:12px;margin-bottom:12px;">
           <div>
-            <h2 style="margin:0;">${s.candidateName}</h2>
-            <small style="color:#64748b;">${s.candidateEmail} • ${s.sessionId}</small>
+            <h2 style="margin:0;font-size:20px;">${s.candidateName}</h2>
+            <small style="color:#64748b;">${s.candidateEmail} • ${s.sessionId} (${s.status})</small><br/>
+            <span class="verdict-pill verdict-${s.verdict}">Verdict: ${s.verdict}</span>
+            ${s.reviewerNote ? `<div style="font-size:12px;color:#475569;margin-top:4px;">Note: "${s.reviewerNote}"</div>` : ""}
           </div>
           <div style="text-align:right;">
-            <small style="color:#64748b;">TRUST SCORE</small>
-            <div style="font-size:28px;font-weight:800;color:#4f46e5;">${s.trustScore}/100</div>
+            <small style="color:#64748b;font-weight:700;">TRUST SCORE</small>
+            <div style="font-size:28px;font-weight:800;color:#2563eb;">${s.trustScore}/100</div>
           </div>
         </div>
-        <h4>Violation Timeline (${s.events.length})</h4>
-        ${eventsHtml}
-      `;
+        <div class="control-bar">
+          <button class="green-btn" onclick="setVerdict('${s.sessionId}','APPROVED')">✓ Approve</button>
+          <button class="red-btn" onclick="setVerdict('${s.sessionId}','DISQUALIFIED')">✕ Disqualify</button>
+          <button class="amber-btn" onclick="setVerdict('${s.sessionId}','FORCE_TERMINATED')">⏹ Terminate Session</button>
+          <button class="secondary" onclick="deleteSession('${s.sessionId}')">🗑 Delete</button>
+        </div>
+        <h4 style="margin:0 0 10px;font-size:14px;">Violation Timeline (${s.events.length})</h4>${eventsHtml}`;
+    }
+
+    async function setVerdict(sessionId, verdict) {
+      const note = prompt(`Optional reviewer note for ${verdict}:`, "");
+      if (note === null) return;
+      await fetch(`${API_BASE}/admin/sessions/${sessionId}/verdict`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + sessionStorage.getItem("eg_admin_token") },
+        body: JSON.stringify({ verdict, reviewerNote: note })
+      });
+      loadSessions();
+    }
+
+    async function dismissFlag(sessionId, eventId) {
+      if (!confirm("Dismiss this flag and refund penalty points?")) return;
+      await fetch(`${API_BASE}/admin/sessions/${sessionId}/events/${eventId}`, {
+        method: "DELETE",
+        headers: { "Authorization": "Bearer " + sessionStorage.getItem("eg_admin_token") }
+      });
+      loadSessions();
+    }
+
+    async function deleteSession(sessionId) {
+      if (!confirm("Permanently delete this session?")) return;
+      await fetch(`${API_BASE}/admin/sessions/${sessionId}`, {
+        method: "DELETE",
+        headers: { "Authorization": "Bearer " + sessionStorage.getItem("eg_admin_token") }
+      });
+      selectedSessionId = null;
+      loadSessions();
+    }
+
+    function exportCSV() {
+      const rows = [
+        ["Session ID", "Candidate Name", "Email", "Exam ID", "Status", "Trust Score", "Flags", "Verdict", "Note"],
+        ...allSessions.map(s => [
+          s.sessionId,
+          `"${s.candidateName}"`,
+          s.candidateEmail,
+          s.examId,
+          s.status,
+          s.trustScore,
+          s.events.length,
+          s.verdict,
+          `"${(s.reviewerNote || "").replace(/"/g, '""')}"`
+        ])
+      ];
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv" }));
+      a.download = `ExamGuard-Audit-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
     }
 
     checkAuth();
