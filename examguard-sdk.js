@@ -269,6 +269,42 @@
       lastKeyTime = now;
     });
   }
+function enforceTermination(note) {
+  if (!isExamActive) return;
+  isExamActive = false;
+  window.postMessage({ type: "STOP_EXAM" }, "*");
+
+  if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
+  if (audioCtx && audioCtx.state !== "closed") audioCtx.close().catch(() => {});
+
+  const overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.96);color:#fff;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:system-ui,sans-serif;";
+  overlay.innerHTML = `
+    <div style="background:#dc2626;color:#fff;font-weight:700;font-size:12px;padding:4px 12px;border-radius:999px;margin-bottom:12px;">SESSION TERMINATED</div>
+    <h1 style="margin:0 0 10px;font-size:26px;">Examination Terminated by Proctor</h1>
+    <p style="color:#cbd5e1;max-width:460px;font-size:14px;line-height:1.6;">Your assessment session has been locked by the examination administrator.${note ? `<br/><strong>Reason:</strong> ${note}` : ""}</p>
+  `;
+  document.body.appendChild(overlay);
+}
+
+function startTerminationWatchdog() {
+  const poll = setInterval(async () => {
+    if (!isExamActive || !sessionId) {
+      clearInterval(poll);
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/sessions/${sessionId}/status`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.terminated) {
+          clearInterval(poll);
+          enforceTermination(data.note);
+        }
+      }
+    } catch (_) {}
+  }, 5000);
+}
 
   global.ExamGuard = {
     async init(config) {
