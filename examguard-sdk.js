@@ -9,6 +9,11 @@
   let cocoModel = null;
   let audioCtx = null;
   let isExamActive = false;
+    let activeRules = {};
+  function isRuleEnabled(eventType) {
+    return !activeRules[eventType] || activeRules[eventType].enabled !== false;
+  }
+
   let lastKeyTime = Date.now();
   let burstChars = 0;
   let lastObjectCheck = 0;
