@@ -363,11 +363,19 @@ function startTerminationWatchdog() {
       sessionId = data.sessionId;
       isExamActive = true;
 
-      mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: {
+          noiseSuppression: true,
+          echoCancellation: true,
+          autoGainControl: false
+        }
+      });
       videoEl = document.createElement("video");
       videoEl.srcObject = mediaStream;
       videoEl.muted = true;
       await videoEl.play();
+
 
       window.postMessage({ type: "EXAM_START", sessionId }, "*");
       attachSecurityListeners();
