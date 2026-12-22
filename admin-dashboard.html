@@ -269,6 +269,54 @@
       a.click();
     }
 
+        let currentRules = {};
+
+    async function openRulesModal() {
+      document.getElementById("rulesModal").style.display = "flex";
+      const res = await fetch(`${API_BASE}/admin/rules`, {
+        headers: { "Authorization": "Bearer " + sessionStorage.getItem("eg_admin_token") }
+      });
+      const data = await res.json();
+      currentRules = data.rules || {};
+      document.getElementById("rulesList").innerHTML = Object.entries(currentRules).map(([key, cfg]) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f1f5f9;">
+          <label style="display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;cursor:pointer;">
+            <input type="checkbox" id="chk_${key}" ${cfg.enabled ? "checked" : ""} />
+            <span>${key}</span>
+          </label>
+          <div style="display:flex;align-items:center;gap:6px;font-size:12px;">
+            <span>-</span>
+            <input type="number" id="pts_${key}" value="${cfg.penalty}" min="0" max="100" style="width:64px;padding:5px;border:1px solid #cbd5e1;border-radius:4px;" />
+            <span>pts</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function closeRulesModal() {
+      document.getElementById("rulesModal").style.display = "none";
+    }
+
+    async function saveRules() {
+      const updated = {};
+      for (const key of Object.keys(currentRules)) {
+        updated[key] = {
+          enabled: document.getElementById(`chk_${key}`).checked,
+          penalty: Math.max(0, parseInt(document.getElementById(`pts_${key}`).value, 10) || 0)
+        };
+      }
+      await fetch(`${API_BASE}/admin/rules`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + sessionStorage.getItem("eg_admin_token")
+        },
+        body: JSON.stringify({ rules: updated })
+      });
+      alert("Proctoring rules saved! New settings apply immediately.");
+      closeRulesModal();
+    }
+
     checkAuth();
   </script>
 </body>
