@@ -30,7 +30,7 @@
   }
 
   async function postEvent(eventType, metadata = {}, captureFrame = false, cooldownKey = eventType) {
-    if (!sessionId || !isExamActive) return;
+    if (!sessionId || !isExamActive || !isRuleEnabled(eventType)) return;
     if (!canTrigger(cooldownKey)) return;
 
     let snapshotBase64 = null;
