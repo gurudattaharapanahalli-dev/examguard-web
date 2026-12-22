@@ -64,7 +64,7 @@
   <div id="dashboardView" style="display:none;">
     <header>
       <div><strong>ExamGuard Integrity Console</strong><span id="statusBadge" class="badge offline">● Connecting...</span><span id="creditsText" style="font-size:12px;color:#94a3b8;margin-left:10px;"></span></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="green-btn" onclick="exportCSV()">Export CSV</button><button onclick="loadSessions()">Refresh Feed</button><button class="secondary" onclick="handleLogout()">Logout</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;"><button onclick="openRulesModal()">⚙ Proctor Rules</button><button class="green-btn" onclick="exportCSV()">Export CSV</button><button onclick="loadSessions()">Refresh Feed</button><button class="secondary" onclick="handleLogout()">Logout</button></div>
     </header>
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">Total Sessions</div><div class="kpi-val" id="kpiTotal">0</div></div>
