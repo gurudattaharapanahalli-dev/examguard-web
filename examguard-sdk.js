@@ -275,7 +275,11 @@ function enforceTermination(note) {
   window.postMessage({ type: "STOP_EXAM" }, "*");
 
   if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
+  document.querySelectorAll("video").forEach((v) => {
+    if (v.srcObject) v.srcObject.getTracks().forEach((t) => t.stop());
+  });
   if (audioCtx && audioCtx.state !== "closed") audioCtx.close().catch(() => {});
+
 
   const overlay = document.createElement("div");
   overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.96);color:#fff;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:system-ui,sans-serif;";
