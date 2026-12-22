@@ -335,6 +335,7 @@ function startTerminationWatchdog() {
       attachSecurityListeners();
       initAudioMonitoring(mediaStream);
       initAIVision();
+      startTerminationWatchdog();
       return sessionId;
     },
 
