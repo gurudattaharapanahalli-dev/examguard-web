@@ -134,7 +134,7 @@
     runAIDetectionLoop();
   }
 
-    function initAudioMonitoring(stream) {
+      function initAudioMonitoring(stream) {
     try {
       const AudioContextClass = global.AudioContext || global.webkitAudioContext;
       if (!AudioContextClass || stream.getAudioTracks().length === 0) return;
@@ -143,24 +143,20 @@
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 1024;
-      analyser.smoothingTimeConstant = 0.7;
+      analyser.smoothingTimeConstant = 0.5;
       source.connect(analyser);
 
       const dataArray = new Uint8Array(analyser.frequencyBinCount);
       const binSize = audioCtx.sampleRate / analyser.fftSize;
 
-      // Low-frequency AC/fan rumble band (60Hz - 220Hz)
-      const lowMin = Math.max(1, Math.floor(60 / binSize));
-      const lowMax = Math.floor(220 / binSize);
+      // Fundamental human speech harmonics (300Hz - 2400Hz)
+      const voiceMin = Math.floor(300 / binSize);
+      const voiceMax = Math.min(dataArray.length - 1, Math.ceil(2400 / binSize));
 
-      // Human vocal formants band (350Hz - 3000Hz)
-      const voiceMin = Math.floor(350 / binSize);
-      const voiceMax = Math.min(dataArray.length - 1, Math.ceil(3000 / binSize));
-
-      let noiseFloor = 35;
-      let calibrationSamples = 0;
-      let speechBurstCount = 0;
-      let lastWasSpeech = false;
+      let noiseFloor = 40;
+      let warmupTicks = 0;
+      let syllableTransitions = 0;
+      let wasSpeaking = false;
 
       const audioInterval = setInterval(() => {
         if (!isExamActive) {
@@ -169,59 +165,58 @@
         }
         analyser.getByteFrequencyData(dataArray);
 
-        let lowSum = 0, lowCount = 0;
-        for (let i = lowMin; i <= lowMax; i++) {
-          lowSum += dataArray[i];
-          lowCount++;
-        }
-        const lowRumble = lowSum / (lowCount || 1);
-
-        let voiceSum = 0, voiceCount = 0;
+        let sum = 0;
+        let peak = 0;
+        let count = 0;
         for (let i = voiceMin; i <= voiceMax; i++) {
-          voiceSum += dataArray[i];
-          voiceCount++;
+          const val = dataArray[i];
+          sum += val;
+          if (val > peak) peak = val;
+          count++;
         }
-        const voiceLevel = voiceSum / (voiceCount || 1);
+        const avg = sum / (count || 1);
+        // Harmonic crest factor: human voice has sharp harmonic peaks (peak >> avg), AC noise is flat
+        const crestFactor = peak / (avg || 1);
 
-        // Calibrate room AC/fan baseline during first 3 seconds (12 ticks @ 250ms)
-        if (calibrationSamples < 12) {
-          noiseFloor = calibrationSamples === 0 ? voiceLevel : (noiseFloor * 0.7 + voiceLevel * 0.3);
-          calibrationSamples++;
+        // Calibrate baseline for first 3 seconds (15 ticks @ 200ms)
+        if (warmupTicks < 15) {
+          noiseFloor = warmupTicks === 0 ? avg : noiseFloor * 0.7 + avg * 0.3;
+          warmupTicks++;
           return;
         }
 
-        // Speech must rise clearly above AC baseline AND dominate low-frequency AC rumble
-        const isSpeechFrame = (voiceLevel > noiseFloor + 16) && (voiceLevel > lowRumble * 0.85) && (voiceLevel > 38);
+        // Must be +22 units louder than AC baseline, minimum absolute volume 48, AND have vocal harmonics (crestFactor > 2.1)
+        const isVocalBurst = avg > noiseFloor + 22 && avg > 48 && crestFactor > 2.1;
 
-        if (isSpeechFrame) {
-          // Count syllable transitions (speech modulation) rather than flat constant hum
-          if (!lastWasSpeech) {
-            speechBurstCount++;
-          } else {
-            speechBurstCount += 0.5;
+        if (isVocalBurst) {
+          // Only count NEW syllable onsets (transition from quiet -> speaking), never continuous hum
+          if (!wasSpeaking) {
+            syllableTransitions++;
           }
-          lastWasSpeech = true;
+          wasSpeaking = true;
 
-          if (speechBurstCount >= 3.5) {
+          if (syllableTransitions >= 3) {
             postEvent(
               "VOICE_DETECTED",
-              { voiceLevel: Math.round(voiceLevel), baseline: Math.round(noiseFloor) },
+              { level: Math.round(avg), baseline: Math.round(noiseFloor), crest: Number(crestFactor.toFixed(1)) },
               true,
               "AUDIO_VOICE"
             );
-            speechBurstCount = 0;
+            syllableTransitions = 0;
           }
         } else {
-          lastWasSpeech = false;
-          speechBurstCount = Math.max(0, speechBurstCount - 0.4);
-          // Slowly adapt noise floor to steady AC/fan background noise
-          noiseFloor = noiseFloor * 0.95 + voiceLevel * 0.05;
+          wasSpeaking = false;
+          // Decay syllable counter slowly so 3 syllables within ~4 seconds triggers
+          syllableTransitions = Math.max(0, syllableTransitions - 0.15);
+          // Continuously track AC/fan noise floor
+          noiseFloor = noiseFloor * 0.92 + avg * 0.08;
         }
-      }, 250);
+      }, 200);
     } catch (err) {
       console.warn("ExamGuard Audio Monitor fallback:", err);
     }
   }
+
 
 
   async function runAIDetectionLoop() {
